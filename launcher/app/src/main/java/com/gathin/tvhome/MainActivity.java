@@ -182,6 +182,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private boolean animations;
     private boolean advancedEffects;
     private TextView greeting;
+    private TextView weatherView;
     private View clockBlock;
     private View btnInputs;
     /** config show_inputs_pill: false keeps the Inputs pill hidden even when the TV has inputs. */
@@ -556,6 +557,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         // still follows the dock.
         if (!cfg.dockTitle) hero.setVisibility(View.GONE);
         greeting = findViewById(R.id.greeting);
+        weatherView = findViewById(R.id.weather);
         clockBlock = findViewById(R.id.leftBlock);
         clockRefresh = new ClockRefresh(clockBlock);
         greetingColor = greeting.getCurrentTextColor();
@@ -2856,8 +2858,30 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                     : getString(R.string.greeting_with_name, getString(res), greetingName));
             greeting.setTextColor(greetingColor);
         }
+        String weather = weatherText();
+        weatherView.setText(weather);
+        weatherView.setVisibility(weather.isEmpty() ? View.GONE : View.VISIBLE);
         if (shamsi) shamsiDate.setText(Shamsi.today(getResources()));
         if (lunar) lunarDate.setText(Lunar.today(getResources(), lunarOffset));
+    }
+
+    /**
+     * A short weather line ("12° Cloudy") that something else on the network writes with
+     * {@code settings put global tvhome_weather "..."}; this build has no network permission. The optional
+     * tvhome_weather_at (epoch seconds) hides a line older than three hours, so a silent writer does not leave
+     * stale weather on Home. Empty when nothing is set.
+     */
+    private String weatherText() {
+        try {
+            String text = Settings.Global.getString(getContentResolver(), "tvhome_weather");
+            if (text == null || text.trim().isEmpty()) return "";
+            String at = Settings.Global.getString(getContentResolver(), "tvhome_weather_at");
+            if (at != null && !at.isEmpty()
+                    && System.currentTimeMillis() / 1000 - Long.parseLong(at.trim()) > 3 * 3600) return "";
+            return text.trim();
+        } catch (RuntimeException e) {
+            return "";
+        }
     }
 
     // ---- race-weekend panel (a theme's race_calendar) -----------------------------------------------
