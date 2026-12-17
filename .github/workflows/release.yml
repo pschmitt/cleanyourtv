@@ -22,6 +22,8 @@ jobs:
       - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3.2.2
         with:
           packages: platforms;android-34 build-tools;34.0.0
+      # Gradle reads debug.keystore from ANDROID_USER_HOME, which the runner may set elsewhere.
+      - run: echo "ANDROID_USER_HOME=$HOME/.android" >> "$GITHUB_ENV"
       - name: Signing key
         env:
           DEBUG_KEYSTORE_B64: ${{ secrets.DEBUG_KEYSTORE_B64 }}
@@ -36,6 +38,12 @@ jobs:
           done
           cp launcher/app/build/outputs/apk/release/app-release.apk dist/cleanyourtv-launcher.apk
           cp addons/remote-access/app/build/outputs/apk/release/app-release.apk dist/cleanyourtv-remote-access.apk
+      - name: Check the signer
+        run: |
+          for apk in dist/*.apk; do
+            "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs "$apk" |
+              grep -q f1ac0129c533cc80a13ae7d2335505962438817d4fa49df7ddc63162fa36d449
+          done
       - name: Release
         env:
           GH_TOKEN: ${{ github.token }}
